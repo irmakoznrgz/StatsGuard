@@ -93,3 +93,39 @@ def run_multi_group_comparison(groups_dict: Dict[str, np.ndarray], alpha: float 
         "group_means": group_means,
         "assumptions_report": assumptions_report
     }
+
+def run_correlation_analysis(col1: np.ndarray, col2: np.ndarray, 
+                             col1_name: str = "Variable 1", col2_name: str = "Variable 2", 
+                             alpha: float = 0.05) -> Dict:
+    
+    valid_mask = ~np.isnan(col1) & ~np.isnan(col2)
+    c1_clean = np.asarray(col1)[valid_mask]
+    c2_clean = np.asarray(col2)[valid_mask]
+    
+    if len(c1_clean) < 3:
+        raise ValueError("Not enough valid data points for correlation.")
+        
+    normality_c1 = check_normality(c1_clean, alpha)
+    normality_c2 = check_normality(c2_clean, alpha)
+    
+    is_normal = normality_c1["is_normal"] and normality_c2["is_normal"]
+    
+    if is_normal:
+        test_name = "Pearson Correlation"
+        stat, p = stats.pearsonr(c1_clean, c2_clean)
+    else:
+        test_name = "Spearman Rank Correlation"
+        stat, p = stats.spearmanr(c1_clean, c2_clean)
+        
+    return {
+        "analysis_type": "Correlation Analysis",
+        "test_selected": test_name,
+        "is_statistically_significant": bool(p < alpha),
+        "p_value": float(p),
+        "test_statistic": float(stat),
+        "correlation_coefficient": float(stat), 
+        "assumptions_report": {
+            f"Normality ({col1_name})": normality_c1["is_normal"],
+            f"Normality ({col2_name})": normality_c2["is_normal"]
+        }
+    }

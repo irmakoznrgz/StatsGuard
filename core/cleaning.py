@@ -12,11 +12,31 @@ def load_and_inspect_data(uploaded_file: Any, file_extension: str) -> pd.DataFra
             raise ValueError("Unsupported file format. Please upload CSV or Excel.")
     
         df.columns = df.columns.str.strip().str.lower()
-        
         return df
 
     except Exception as e:
         raise RuntimeError(f"Data loading failed: {str(e)}")
+
+def detect_variable_types(df: pd.DataFrame, categorical_threshold: int = 15) -> Dict[str, list]:
+    """
+    Kolonları veri tipine ve benzersiz değer sayısına göre otomatik etiketler.
+    """
+    types_report = {"categorical": [], "continuous": []}
+    
+    for col in df.columns:
+        # Eğer veri tipi object, string veya category ise kesinlikle kategoriktir
+        if df[col].dtype == 'object' or pd.api.types.is_categorical_dtype(df[col]):
+            types_report["categorical"].append(col)
+        
+        # Eğer sayısal ise, benzersiz değer sayısına bak (Örn: 1-5 yıldız puanı veya 0-1)
+        elif pd.api.types.is_numeric_dtype(df[col]):
+            unique_count = df[col].nunique()
+            if unique_count < categorical_threshold:
+                types_report["categorical"].append(col)
+            else:
+                types_report["continuous"].append(col)
+                
+    return types_report
 
 def handle_missing_and_types(df: pd.DataFrame, drop_threshold: float = 0.5) -> Tuple[pd.DataFrame, Dict]:
     df_cleaned = df.copy()
@@ -79,6 +99,10 @@ def full_pipeline(uploaded_file: Any, file_extension: str) -> Tuple[pd.DataFrame
     df_raw = load_and_inspect_data(uploaded_file, file_extension)
     pipeline_report["original_shape"] = df_raw.shape
  
+    # Yeni eklenen etiketleyici
+    variable_types = detect_variable_types(df_raw)
+    pipeline_report["variable_types"] = variable_types
+
     df_clean, missing_report = handle_missing_and_types(df_raw)
     pipeline_report.update(missing_report)
    
